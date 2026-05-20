@@ -1,0 +1,143 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// الأدوار في النظام
+enum Role {
+  ADMIN
+  CASHIER
+  STOCK
+}
+
+// حالة الطلب
+enum OrderStatus {
+  PENDING
+  PREPARING
+  READY
+  COMPLETED
+  CANCELLED
+}
+
+// طريقة الدفع
+enum PaymentMethod {
+  CASH
+  ZAP_CASH
+  KI_CARD
+}
+
+// حالة الدفع
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  username  String   @unique
+  password  String
+  role      Role
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders    Order[]
+}
+
+model Table {
+  id        String   @id @default(cuid())
+  number    Int      @unique
+  qrCode    String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  orders    Order[]
+}
+
+model Category {
+  id        String     @id @default(cuid())
+  name      String
+  image     String?
+  isActive  Boolean    @default(true)
+  sortOrder Int        @default(0)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  items     MenuItem[]
+}
+
+model MenuItem {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  price       Float
+  image       String?
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  categoryId  String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  category    Category    @relation(fields: [categoryId], references: [id])
+  orderItems  OrderItem[]
+  stockItems  StockItem[]
+}
+
+model Order {
+  id            String        @id @default(cuid())
+  tableId       String?
+  userId        String?
+  status        OrderStatus   @default(PENDING)
+  totalAmount   Float
+  paymentMethod PaymentMethod?
+  paymentStatus PaymentStatus @default(PENDING)
+  notes         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  table         Table?      @relation(fields: [tableId], references: [id])
+  user          User?       @relation(fields: [userId], references: [id])
+  items         OrderItem[]
+}
+
+model OrderItem {
+  id         String   @id @default(cuid())
+  orderId    String
+  menuItemId String
+  quantity   Int
+  unitPrice  Float
+  notes      String?
+
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+}
+
+model StockItem {
+  id           String   @id @default(cuid())
+  menuItemId   String
+  quantity     Float
+  unit         String
+  minQuantity  Float    @default(0)
+  costPrice    Float?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  menuItem     MenuItem        @relation(fields: [menuItemId], references: [id])
+  transactions StockTransaction[]
+}
+
+model StockTransaction {
+  id          String   @id @default(cuid())
+  stockItemId String
+  type        String   // IN أو OUT
+  quantity    Float
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  stockItem   StockItem @relation(fields: [stockItemId], references: [id])
+}
